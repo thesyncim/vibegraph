@@ -1,0 +1,8 @@
+github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
+github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
+github.com/thesyncim/vibekit v0.2.0 h1:H4ZMdETmAQvWQv9k+vTFyorgBP3tI73s2mfF48ao2Do=
+github.com/thesyncim/vibekit v0.2.0/go.mod h1:xwtn0CmCtCZSGEnZ3Pevs5SgAfJDNr4qXVjIA86wO0U=
+github.com/thesyncim/vibemem v0.1.2 h1:dk2tgfMeGMV8CvmUfVaQso1U3M/7ZvtNOhjWCXW4w6g=
+github.com/thesyncim/vibemem v0.1.2/go.mod h1:ZmMIQKWYrw1+bdvdbiXJ3CFl/47oOk0G9qyapBWVYeM=
+golang.org/x/sys v0.47.0 h1:o7XGOvZQCADBQQ4Y7VNq2dRWQR7JmOUW8Kxx4ZsNgWs=
+golang.org/x/sys v0.47.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=

@@ -1,0 +1,82 @@
+# API Reference
+
+Complete exported surface of `github.com/thesyncim/vibegraph` (root package `vibegraph`). `internal/idxutil` is module-internal.
+
+## Constants
+
+- **Format**: `Magic` (`"VGRAPH01"`), `FormatVersion` (`1`), `FormatVersion2` (`2`), `HeaderFlagEdgePayloads`, `MaxEdgePayloadWidth` (`64`), `FileAlign` (`65536`), `ArrayAlign` (`128`), `HeaderSize` (`768`), `PayloadHeaderSize` (`512`), `SectionCount` (`18`), `PayloadSectionCount` (`5`).
+- **Sentinels & limits**: `InvalidNodeID`, `InvalidSpanID`, `UnknownDay`, `MinFiniteDay`, `MaxFiniteDay`, `MaxImplicitDocSpanCount` (`1<<20`), `DefaultHashSeed`, `MaxKeyedNodes` (`1<<29`).
+- **Base section indices**: `SecHashTable`, `SecKinds`, `SecScopeMasks`, `SecFromDays`, `SecToDays`, `SecFlags`, `SecKeyHashes`, `SecTreeLinks`, `SecOutOffsets`, `SecOutEdges`, `SecInOffsets`, `SecInEdges`, `SecSpans`, `SecHyperOffsets`, `SecHyperTuples`, `SecDocSpans`, `SecColdOffsets`, `SecColdBlob`.
+- **Payload section indices (`FormatVersion2`)**: `PayloadSecOutRank`, `PayloadSecInRank`, `PayloadSecOffsets`, `PayloadSecInMap`, `PayloadSecBlob`.
+- **Traversal & PPR**: `DirOut`, `DirIn`, `DirBoth`, `PPRScale` (`1<<30`), `DefaultPPRAlpha`, `DefaultPPREpsilon`, `DefaultPPRMaxPushes`.
+- **Typed walk**: `MaxWalkStates` (`16`), `DefaultWalkMaxVisits` (`4096`), `DefaultWalkMaxFanoutPerState` (`256`), `WalkTruncatedNone`, `WalkTruncatedMaxVisits`, `WalkTruncatedMaxFanout`, `WalkTruncatedMaxHits`.
+- **Doc span sources**: `DocSpanSourceImplicit`, `DocSpanSourceBaseTable`, `DocSpanSourceOverlayTable`.
+
+## Sentinel Errors
+
+- `ErrBadMagic`, `ErrUnsupportedVersion`, `ErrCorrupt`, `ErrChecksumMismatch`, `ErrTooLarge`, `ErrBadAlignment`, `ErrFault`, `ErrClosed`
+- `ErrInvalidNodeID`, `ErrInvalidSpanID`, `ErrInvalidTree`, `ErrDuplicateKeyHash`, `ErrAlreadySealed`
+- `ErrBaseMismatch`, `ErrInvalidEdgeOrdinal`, `ErrInvalidDFA`, `ErrInvalidSignedMasks`, `ErrScratchTooSmall`, `ErrInvalidPayloadWidth`
+
+## Package-Level Functions
+
+- `OpenBytes(data []byte) (*Reader, error)` — opens an immutable in-memory `VGRAPH01` image.
+- `OpenFile(path string) (*Reader, error)` — mmaps (Unix/Windows) or reads (other platforms) a sealed `VGRAPH01` file.
+- `HashKey(seed uint64, key []byte) uint64` — deterministic non-zero key hash for node lookup.
+- `ValidateTreeLinks(nodeCount uint32, treeAt func(uint32) TreeLink, docSpanTotal uint64) error` — zero-allocation pre-order hierarchy validator.
+- `TraversePinnedInto[T ~uint32](base *Reader, delta *DeltaOverlay, seeds []uint32, maxHops int, dir Direction, ...) []T`
+- `MapGraphWork(dir string, size int) ([]byte, func() error, error)` — provisions an unlinked temporary mmap workspace (`errors.ErrUnsupported` on non-Unix stubs).
+- `CurrentMappedMemStats() MappedMemStats` — lock-free snapshot of live/peak/cumulative mapped bytes.
+- `NewOffHeapAllocator(opts ...vibemem.Option) *vibemem.Allocator` — creates a `vibemem` off-heap allocator.
+- `AcquireWorkBuffer(alloc *vibemem.Allocator, size int) (vibemem.Lease, error)` — acquires an off-heap working buffer lease (`ErrClosed` if `alloc == nil`).
+
+## Builder
+
+- `NewBuilder(generation uint64) *Builder`
+- `SetHashSeed(seed uint64) error`, `SetNormalizerHash(h [32]byte) error`, `SetEdgePayloadWidth(edgeType, width uint8) error`
+- `AddNode(meta NodeMeta) (uint32, error)`, `AddEdge(src uint32, e CSREdge) error`, `AddEdgeWithPayload(src uint32, e CSREdge, payload []byte) error`
+- `AddSpan(sp ProvenanceSpan) (uint32, error)`, `AddHyper(h HyperTuple) error`, `SetDocSpans(docOrds []uint32) error`, `SetColdRecord(id uint32, payload []byte) error`
+- `SealBytes() ([]byte, error)`, `SealToFile(path string) ([32]byte, error)`
+
+## Reader
+
+- **Lifecycle & pinning**: `Pin() bool`, `RetainPinned() bool`, `Unpin()`, `Close() error`, `Closed() bool`
+- **Metadata & integrity**: `Header() FileHeader`, `Generation() uint64`, `HashSeed() uint64`, `NormalizerHash() [32]byte`, `BaseContentSHA256() [32]byte`, `NodeCount() uint32`, `EdgeCount() uint64`, `SpanCount() uint32`, `HyperCount() uint32`, `HasDocSpanTable() bool`, `HasEdgeType(uint8) bool`, `PayloadWidth(uint8) uint8`, `VerifyFullSHA256() error`, `EnsureFullSHA256Verified() error`
+- **Node & hierarchy access**: `LookupByHash(uint64) (uint32, bool)`, `NodeMeta(uint32) (NodeMeta, bool)`, `NodeKind(uint32) (uint16, bool)`, `NodeTreeLink(uint32) (TreeLink, bool)`, `NodeTreeLinkUnpinned(uint32) (TreeLink, bool)`, `SubtreeContains(ancestor, node uint32) bool`, `DocOrdsInto(uint32, []uint32) []uint32`, `DocSpansInto(uint32, []DocSpanRange) []DocSpanRange`, `ColdRecord(uint32) ([]byte, bool)`, `ColdRecordInto(uint32, []byte) ([]byte, bool)`, `RawColdRecord(uint32) ([]byte, bool)`
+- **Edges, payloads, spans, hypers**: `OutEdgeRange`, `OutEdgeRangeUnpinned`, `InEdgeRange`, `InEdgeRangeUnpinned`, `OutEdgesInto`, `InEdgesInto`, `RawOutEdges`, `RawInEdges`, `OutEdgePayloadCopy`, `InEdgePayloadCopy`, `RawOutEdgePayload`, `RawInEdgePayload`, `ForEachOutWithPayload`, `ForEachInWithPayload`, `Span`, `HyperByContextInto`, `RawHypers`
+- **Algorithms**: `AccumulatePageRank`, `PPRInto`, `PushPPRInto`, `ShortestPathInto`, `TraverseTypedInto`, `SubtreeUnionIntersectInto`, `StronglyConnectedComponentsInto`, `WeaklyConnectedComponentsInto`, `TypedWalkInto`, `SignedComponentsInto`
+
+## DeltaBuilder & DeltaOverlay
+
+- `NewDeltaBuilder(base *Reader, generation uint64) (*DeltaBuilder, error)`
+- `NewDeltaBuilderWithExpectedBase(base *Reader, expectedBaseSHA256 [32]byte, generation uint64) (*DeltaBuilder, error)`
+- `(parent *DeltaOverlay) DeriveBuilder(generation uint64) (*DeltaBuilder, error)`
+- `DeltaBuilder`: `AddNode`, `AmendNode`, `SetAddedNodeBaseAncestor`, `SetEdgePayloadWidth`, `AddEdge`, `AddEdgeWithPayload`, `UpsertEdgeWithPayload`, `RemoveAddedEdgeMatching`, `TombstoneBaseEdge`, `TombstoneBaseEdgeMatching`, `AddSpan`, `AddHyper`, `AppendDocOrds`, `AppendDocSpan`, `SetColdRecord`, `SetOnClose`, `Build() (*DeltaOverlay, error)`, `Discard()`
+- `DeltaOverlay`:
+  - Lifecycle & base: `Pin`, `Unpin`, `Close`, `Closed`, `Base`, `Generation`, `BaseContentSHA256`, `ValidateBase`
+  - Counts & delta inspection: `NodeCount`, `EdgeCount`, `SpanCount`, `NodeHasDelta`, `AddedNodeParent`, `AddedNodeBaseAncestor`, `AddedOutEdges`, `AddedInEdges`, `AddedOutEdgePayloads`, `AddedInEdgePayloads`, `AddedHypers`, `ExtraDocSpans`, `OutTombstoneCount`, `InTombstoneCount`, `OutTombstoned`, `InTombstoned`
+  - Read accessors: `LookupByHash`, `NodeMeta`, `NodeTreeLink`, `NodeTreeLinkUnpinned`, `SubtreeContains`, `DocOrdsInto`, `DocSpansInto`, `ColdRecord`, `ColdRecordInto`, `RawColdRecord`, `PayloadWidth`, `OutEdgesInto`, `InEdgesInto`, `OutEdgePayloadCopy`, `InEdgePayloadCopy`, `RawOutEdgePayload`, `RawInEdgePayload`, `ForEachOutWithPayload`, `ForEachInWithPayload`, `Span`, `HyperByContextInto`
+  - Algorithms: `PPRInto`, `PushPPRInto`, `ShortestPathInto`, `TraverseTypedInto`, `SubtreeUnionIntersectInto`, `StronglyConnectedComponentsInto`, `WeaklyConnectedComponentsInto`, `TypedWalkInto`, `SignedComponentsInto`
+
+## Key Data Types
+
+- `FileHeader`, `PayloadHeader`, `SectionDesc`, `HashSlot`
+- `NodeMeta`, `TreeLink`, `DocSpanRange`, `DocSpanSource`, `CSREdge`, `ProvenanceSpan`, `HyperTuple`
+- `Direction`, `EdgeTypeMask` (`AllEdgeTypesMask`, `EdgeTypeMaskOf`), `EdgeFilter` (`IsZero`, `Matches`), `HyperFilter`, `SpanFilter`
+- `PPRConfig`, `PushPPRConfig`, `PPRScore`, `PPRStats`, `HubVectorEntry`, `HubVectorInput`, `HubLookupFunc`, `HubVectorTable` (`NewHubVectorTable`, `Lookup`)
+- `WalkDFA`, `WalkTransition`, `WalkLimits`, `WalkHit`
+- `SignedNode`, `SignedComponent`, `SignedNegativeEdge`, `SignedResult`
+- `MappedMemStats`
+- `Tombstones` (`Count`, `Derive`, `Has`, `Set`)
+- `PageSource` (`NodeCount`, `Page`, `Span`)
+
+## Reusable Scratch Types
+
+- `PushPPRScratch`: `Prepare`, `LastStats`, `ResetStats`, `PagedPushPPR`
+- `PPRScratch`: `Prepare`, `LastStats`, `ResetStats`
+- `TraverseScratch`: `Prepare`
+- `ShortestPathScratch`: `Prepare`
+- `IntersectScratch`: `Prepare`
+- `ComponentScratch`: `Prepare`
+- `WalkScratch`: `Prepare`, `LastTruncated`, `LastVisits`, `ResetStats`, `PagedWalk`
+- `SignedScratch`: `Prepare`, `PrepareWithEdgeCap`, `Grow`, `Capacity`, `EdgeCapacity`, `PagedSigned`

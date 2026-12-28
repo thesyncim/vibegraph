@@ -1,0 +1,42 @@
+# Testing & Verification
+
+## Verification Matrix
+
+| Check | Command | Purpose |
+| --- | --- | --- |
+| Static analysis | `go vet ./...` | Compiler and vet diagnostics across all packages. |
+| Race & unit tests | `go test -race -count=1 ./...` | Full unit test suite, runnable `Example*` tests, `mem_test.go`, and race detector checks. |
+| Go 1.27 SIMD | `GOEXPERIMENT=simd go test -count=1 ./...` | Verifies identical behavior and determinism with SIMD enabled. |
+| Off-heap guard pages | `go test -tags memguard -count=1 -run TestOffHeapWorkBuffer .` | Exercises `vibemem` work buffers under hardware `PROT_NONE` guard pages. |
+| Fuzz smoke | `go test -run=^$ -fuzz=FuzzOpenBytes -fuzztime=2s .` | Fuzzes `OpenBytes` seeded with v1, v2 payload, and empty `VGRAPH01` images; asserts zero panics across all query APIs. |
+
+## Cross-Compilation Matrix
+
+```bash
+GOOS=linux GOARCH=amd64 GOEXPERIMENT=simd go build ./...
+GOOS=linux GOARCH=arm64 go build ./...
+GOOS=linux GOARCH=386 go build ./...
+GOOS=windows GOARCH=386 go build ./...
+GOOS=windows GOARCH=amd64 go build ./...
+```
+
+## Benchmarks
+
+Reproduce the `README.md` Apple M4 Max Go 1.27 `GOEXPERIMENT=simd` table with:
+
+```bash
+GOEXPERIMENT=simd go test -run=^$ \
+  -bench='^(BenchmarkDeepTreeValidation|BenchmarkSubtreeUnionIntersect_100k_500k|BenchmarkPPR_100k_500k|BenchmarkPPR_DeltaHub_100k_500k|BenchmarkShortestPath_100k_500k|BenchmarkStronglyConnectedComponents_100k_500k|BenchmarkWeaklyConnectedComponents_100k_500k|BenchmarkLane32E_VGraph)$' \
+  -benchmem -benchtime=500ms .
+```
+
+Additional larger-scale benchmarks live in `pr5_bench_test.go` (`BenchmarkPushPPR_2M_5M`, `BenchmarkPushPPR_TypeWeights_2M_5M`, `BenchmarkTypedWalk_2M_5M`, `BenchmarkSignedComponents_2M_5M`) and `traverse_test.go` (`BenchmarkSubtreeUnionIntersect_Hub5000_100k_500k`).
+
+## Notable Test Coverage
+
+- `mmap_guard_unix_test.go` & `payload_guard_unix_test.go` — bracket `PROT_READ` v1 and v2 payload mappings with `PROT_NONE` guard pages to prove zero out-of-bounds reads, strict 3-index `cap == len` slices, and zero pin leaks on simulated faults.
+- `alloc_norace_test.go` — verifies `0 allocs/op` contracts across hot traversal, PPR, Push-PPR, typed walk, and signed-graph primitives (runs without `-race`).
+- `validate_cursor_test.go` — verifies deep tree validation (`0 allocs/op`) and mapped incoming mirror cursors via `MapGraphWork` including missing `TMPDIR` fail-closed handling.
+- `mem_test.go` — verifies lock-free `CurrentMappedMemStats()` tracking across `OpenFile`/`Close` and `vibemem` off-heap buffer acquire/read/write/release/close lifecycle.
+- `example_test.go` — runnable `Example` and `ExampleDeltaOverlay` doc tests.
+- `format_test.go` — `VGRAPH01` v1/v2 round-trip, corruption/checksum rejection, and `FuzzOpenBytes`.
