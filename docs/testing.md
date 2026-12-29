@@ -8,7 +8,7 @@
 | Race & unit tests | `go test -race -count=1 ./...` | Full unit test suite, runnable `Example*` tests, `mem_test.go`, and race detector checks. |
 | Go 1.27 SIMD | `GOEXPERIMENT=simd go test -count=1 ./...` | Verifies identical behavior and determinism with SIMD enabled. |
 | Off-heap guard pages | `go test -tags memguard -count=1 -run TestOffHeapWorkBuffer .` | Exercises `vibemem` work buffers under hardware `PROT_NONE` guard pages. |
-| Fuzz smoke | `go test -run=^$ -fuzz=FuzzOpenBytes -fuzztime=2s .` | Fuzzes `OpenBytes` seeded with v1, v2 payload, and empty `VGRAPH01` images; asserts zero panics across all query APIs. |
+| Fuzz smoke | `go test -run=^$ -fuzz=FuzzOpenBytes -fuzztime=2s .` / `go test -run=^$ -fuzz=FuzzGraphWalkSIMD -fuzztime=2s ./graphwalk` (scalar & `GOEXPERIMENT=simd`) | Fuzzes `OpenBytes` (v1, v2 payload, and empty `VGRAPH01` images) and `graphwalk.Contains`/`SkipWeights` parity vs scalar references. |
 
 ## Cross-Compilation Matrix
 
@@ -49,3 +49,4 @@ GOMAXPROCS=2 GOEXPERIMENT=simd go test -run=^$ \
 - `example_test.go` & `graph/example_test.go` — runnable `Example` and `ExampleDeltaOverlay` doc tests.
 - `format_test.go` — `VGRAPH01` v1/v2 round-trip, corruption/checksum rejection, and `FuzzOpenBytes`.
 - `graph/scan_test.go`, `graph/distributed_test.go`, `graph/shard_file_test.go` — `BFS1` LZ4 scan-frame round-trip and malformed-frame rejection, distributed traversal parity, and unlinked `FileTraversalShard` mapping lifecycle verified via `vgraph.CurrentMappedMemStats()`.
+- `graphwalk/frontier_test.go`, `graphwalk/routes_test.go`, `graphwalk/packed_test.go`, `graphwalk/weights_test.go`, `graphwalk/graphwalk_simd_test.go`, `graphwalk/example_test.go` — sparse budget/limit and `Charge` admission, pointer-free slab checks, exact dirty-list resets, randomized all-pairs Dijkstra oracle parity, unit-cost and parallel-edge tie-breaking, cached `Search`, `Projection.Width`, malformed page rejection, `ErrCostOverflow`, SIMD/scalar fuzz parity (`FuzzGraphWalkSIMD`), and `0 allocs/op` verification (`TestGraphWalkZeroAllocs`).

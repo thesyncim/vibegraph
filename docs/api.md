@@ -116,3 +116,22 @@ Promoted in `v0.2.0` (package name `graph`). Excludes SQL-coupled `sqlgraph/` an
 - Types & helpers: `NodeID` (`InvalidNodeID`), `SpanID` (`InvalidSpanID`), `Day` (`UnknownDay`), `NodeKind`, `NodeMeta`, `TreeLink`, `DocSpanRange`, `DocSpanSource`, `Edge`, `EdgeType`, `EdgeTypeMask` (`AllEdgeTypesMask`, `EdgeTypeMaskOf`), `EdgeFilter`, `Span`, `SpanFilter`, `HyperTuple`, `HyperFilter`, `Direction` (`DirOut`, `DirIn`, `DirBoth`)
 - Analytics types: `PPRConfig`, `PushPPRConfig`, `PPRScore`, `PPRStats`, `HubVectorEntry`, `HubVectorInput`, `HubLookupFunc`, `HubVectorTable` (`NewHubVectorTable`), `PageRankConfig`, `PageRankScore` (`TopPageRankInto`), `PageRankStats`, `WalkDFA`, `WalkTransition`, `WalkLimits`, `WalkHit`, `SignedNode`, `SignedComponent`, `SignedNegativeEdge`, `SignedResult`
 - Scratch types: `AnalysisScratch`, `DistributedScratch`, `ReadScratch`, `PushPPRScratch`, `PPRScratch`, `TraverseScratch`, `ShortestPathScratch`, `IntersectScratch`, `ComponentScratch`, `WalkScratch`, `SignedScratch`
+
+---
+
+## Subpackage `github.com/thesyncim/vibegraph/graphwalk`
+
+Added in `v0.3.0` (package name `graphwalk`). Pure Go, zero external dependencies (stdlib only), zero `unsafe`, optional `GOEXPERIMENT=simd` AVX2/NEON acceleration for packed adjacency kernels.
+
+- **Constants**: `Batch` (`64`)
+- **Sentinel errors**: `ErrLimit`, `ErrPage`, `ErrCostOverflow`
+- **Functions**:
+  - `Contains(ids []byte, target uint32) bool` — checks a little-endian packed `uint32` batch for `target`.
+  - `SkipWeights(data []byte, bound int64, stride int) int` — counts whole `stride`-byte blocks whose leading 8 little-endian signed `int64` weights are strictly greater than `bound`.
+- **Types**:
+  - `Route` (`Src`, `Dst`, `Edges`, `Weight`, `Filter`, `Value`)
+  - `Projection` (`Blocks`, `Weight`, `Filter`, `Edge`, `Predicate`, `Value`; method `Width() int`)
+  - `Source` interface (`Endpoints(context.Context, uint32, uint32) (bool, error)`, `ExpandRoute(context.Context, uint32) error`)
+  - `Frontier` (`Queue []uint32`, `Limit int64`, `Charge func(int64) error`):
+    - `Bytes() int64`, `Trim()`, `Reset()`, `Enqueue(id uint32) error`
+    - `Finish()`, `Relax(id uint32, weight uint64) error`, `RelaxEdge(id uint32, weight uint64, edge int64) error`, `RelaxPage(data []byte, weighted bool) (bool, error)`, `RouteEdge(i int) int64`, `Search(ctx context.Context, s Source, q Route) ([]uint32, int64, bool, error)`

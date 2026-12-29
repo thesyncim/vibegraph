@@ -8,6 +8,7 @@
 | --- | --- |
 | `github.com/thesyncim/vibegraph` | Sealed `VGRAPH01` v1/v2 builder & mmap reader, `DeltaBuilder`/`DeltaOverlay`, `Tombstones`, Push-PPR, PPR, PageRank, bidirectional BFS/Dijkstra, SCC/WCC, typed DFA walk, Davis signed-graph decomposition, `PageSource`, and `vibemem` off-heap work helpers. |
 | `github.com/thesyncim/vibegraph/graph` | High-level domain-agnostic graph layer (`Reader`, `View`, `Analyzer`, `Handle`, `MemoryBuilder`/`MemoryReader`, `VGraphBuilder`/`VGraphReader`, `DeltaBuilder`/`DeltaOverlay`, `DistanceReader`, `TraversalShard`, `FileTraversalShard`, `DistributedTraversal`, `TraversalClient`/`ServeTraversal`, `FileWorkspace`, `PageRankWorkspace`). Excludes SQL-coupled `sqlgraph/` and `cluster_bench_test.go`. |
+| `github.com/thesyncim/vibegraph/graphwalk` | Standard-library-only bounded sparse BFS `Frontier`, indexed Dijkstra/unit-cost `Search` with pointer-free slabs and dirty-list resets, `Projection` layout descriptor, and SIMD-accelerated `Contains` / `SkipWeights` packed adjacency kernels (`GOEXPERIMENT=simd` AVX2/NEON with scalar fallback). |
 | `github.com/thesyncim/vibegraph/internal/idxutil` | Leaf-clean open-addressing `IDMap`/`FlatMap`/`TermMap` helpers and `Mix32`/`Mix64`/`SplitMix64` mixers (standard library `math/bits` only). |
 
 External dependencies:

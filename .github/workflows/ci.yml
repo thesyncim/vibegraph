@@ -26,7 +26,10 @@ jobs:
       - name: test -tags memguard
         run: go test -tags memguard -count=1 -run TestOffHeapWorkBuffer .
       - name: fuzz smoke
-        run: go test -run=^$ -fuzz=FuzzOpenBytes -fuzztime=2s .
+        run: |
+          go test -run=^$ -fuzz=FuzzOpenBytes -fuzztime=2s .
+          go test -run=^$ -fuzz=FuzzGraphWalkSIMD -fuzztime=2s ./graphwalk
+          GOEXPERIMENT=simd go test -run=^$ -fuzz=FuzzGraphWalkSIMD -fuzztime=2s ./graphwalk
 
   cross-build:
     runs-on: ubuntu-latest

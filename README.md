@@ -2,7 +2,7 @@
 
 Pure-Go, zero-CGO bidirectional sealed memory-mapped graph engine (`VGRAPH01`) with copy-on-write delta overlays, deterministic fixed-point Q30 Personalized PageRank, typed DFA walks, Davis signed-graph clusterability, and zero-allocation traversals.
 
-Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem](https://github.com/thesyncim/vibemem) (`v0.1.2`), extracted from VibeDB's `internal/vgraph` and (as of `v0.2.0`) `graph/` (as subpackage `github.com/thesyncim/vibegraph/graph`).
+Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem](https://github.com/thesyncim/vibemem) (`v0.1.2`), extracted from VibeDB's `internal/vgraph`, `graph/` (as `github.com/thesyncim/vibegraph/graph` in `v0.2.0`), and `internal/graphwalk` (as stdlib-only `github.com/thesyncim/vibegraph/graphwalk` in `v0.3.0`).
 
 ## Guarantees
 
@@ -11,7 +11,8 @@ Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem
 - **Narrow `unsafe` surface**:
   - Root package: `layout.go` (zero-copy mmap section slicing and alignment-checked casting) and `mmap_windows.go` (`MapViewOfFile` slice construction).
   - `graph` subpackage: `graph/targets_arm64.go` (ARM64 `simd/archsimd` `CSREdge.Target` gather) and `graph/workspace.go` (aligned typed slice views over mapped `FileWorkspace` / `PageRankWorkspace` scratch buffers).
-- **0 B/op, 0 allocs/op hot paths**: reusable scratch types (`PushPPRScratch`, `PPRScratch`, `ShortestPathScratch`, `TraverseScratch`, `IntersectScratch`, `ComponentScratch`, `WalkScratch`, `SignedScratch`, `AnalysisScratch`, `DistributedScratch`, `ReadScratch`) execute with zero heap allocations after warmup.
+  - `graphwalk` subpackage: zero `unsafe`, zero external dependencies (Go standard library only, optional `simd/archsimd` under `GOEXPERIMENT=simd`).
+- **0 B/op, 0 allocs/op hot paths**: reusable scratch types (`PushPPRScratch`, `PPRScratch`, `ShortestPathScratch`, `TraverseScratch`, `IntersectScratch`, `ComponentScratch`, `WalkScratch`, `SignedScratch`, `AnalysisScratch`, `DistributedScratch`, `ReadScratch`, and `graphwalk.Frontier`) execute with zero heap allocations after warmup.
 - **Deterministic fixed-point Q30 math**: `PushPPRInto` preserves exact mass conservation (`MassP + MassR + Lost == PPRScale`) identically across `GOEXPERIMENT=simd`, scalar, and `386` targets.
 - **Copy-on-write delta overlays**: atomic `Pin`/`Unpin`/`Close` lifetimes with chunked 4096-bit COW `Tombstones` and full SHA-256 base-image verification.
 - **Go 1.27** required.
@@ -19,7 +20,7 @@ Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem
 ## Install
 
 ```bash
-go get github.com/thesyncim/vibegraph@v0.2.0
+go get github.com/thesyncim/vibegraph@v0.3.0
 ```
 
 ## Quickstart
@@ -117,6 +118,22 @@ Measured on **Apple M4 Max** (`darwin/arm64`), **Go 1.27.0**, `GOMAXPROCS=2 GOEX
 | `BenchmarkDistributedTraversal/direct-2` | 3.43 ms | 32,104 nodes/op | 0 B/op | 0 allocs/op |
 | `BenchmarkDistributedTraversal/stream-2` | 4.80 ms | 32,104 nodes/op | 23 B/op | 0 allocs/op |
 
+### `graphwalk` Subpackage (`github.com/thesyncim/vibegraph/graphwalk`)
+
+Measured on **Apple M4 Max** (`darwin/arm64`), **Go 1.27.0**, `GOMAXPROCS=2 GOEXPERIMENT=simd`, `-benchmem -benchtime=200ms`:
+
+| Benchmark | Time / op | Alloc bytes | Allocs |
+| --- | ---: | ---: | ---: |
+| `BenchmarkGraphPacked/16/dispatch-2` (vs 7.45 ns scalar) | 2.74 ns | 0 B/op | 0 allocs/op |
+| `BenchmarkGraphPacked/64/dispatch-2` (vs 30.17 ns scalar) | 4.84 ns | 0 B/op | 0 allocs/op |
+| `BenchmarkGraphPacked/256/dispatch-2` (vs 137.3 ns scalar) | 14.91 ns | 0 B/op | 0 allocs/op |
+| `BenchmarkGraphPacked/1024/dispatch-2` (vs 533.3 ns scalar) | 57.12 ns | 0 B/op | 0 allocs/op |
+| `BenchmarkRoutePage-2` | 102.4 ns | 0 B/op | 0 allocs/op |
+| `BenchmarkWeightPruning/dispatch-2` (vs 222.5 ns scalar) | 125.8 ns | 0 B/op | 0 allocs/op |
+| `BenchmarkRouteUnitPageMiss-2` | 474.3 ns | 0 B/op | 0 allocs/op |
+| `BenchmarkRouteSearchSparse/unit_64-2` | 1.61 µs | 0 B/op | 0 allocs/op |
+| `BenchmarkRouteSearchSparse/weighted_64-2` | 1.75 µs | 0 B/op | 0 allocs/op |
+
 ## Documentation
 
 - [Documentation Index](docs/README.md)
@@ -132,6 +149,8 @@ go test -race -count=1 ./...
 GOEXPERIMENT=simd go test -count=1 ./...
 go test -tags memguard -count=1 -run TestOffHeapWorkBuffer .
 go test -run=^$ -fuzz=FuzzOpenBytes -fuzztime=2s .
+go test -run=^$ -fuzz=FuzzGraphWalkSIMD -fuzztime=2s ./graphwalk
+GOEXPERIMENT=simd go test -run=^$ -fuzz=FuzzGraphWalkSIMD -fuzztime=2s ./graphwalk
 ```
 
 ## License
