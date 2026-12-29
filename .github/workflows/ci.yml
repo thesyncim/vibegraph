@@ -30,6 +30,7 @@ jobs:
           go test -run=^$ -fuzz=FuzzOpenBytes -fuzztime=2s .
           go test -run=^$ -fuzz=FuzzGraphWalkSIMD -fuzztime=2s ./graphwalk
           GOEXPERIMENT=simd go test -run=^$ -fuzz=FuzzGraphWalkSIMD -fuzztime=2s ./graphwalk
+          go test -run=^$ -fuzz=FuzzDecodePage -fuzztime=2s ./graphprobe
 
   cross-build:
     runs-on: ubuntu-latest

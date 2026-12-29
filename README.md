@@ -2,7 +2,7 @@
 
 Pure-Go, zero-CGO bidirectional sealed memory-mapped graph engine (`VGRAPH01`) with copy-on-write delta overlays, deterministic fixed-point Q30 Personalized PageRank, typed DFA walks, Davis signed-graph clusterability, and zero-allocation traversals.
 
-Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem](https://github.com/thesyncim/vibemem) (`v0.1.2`), extracted from VibeDB's `internal/vgraph`, `graph/` (as `github.com/thesyncim/vibegraph/graph` in `v0.2.0`), and `internal/graphwalk` (as stdlib-only `github.com/thesyncim/vibegraph/graphwalk` in `v0.3.0`).
+Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem](https://github.com/thesyncim/vibemem) (`v0.1.2`), extracted from VibeDB's `internal/vgraph`, `graph/` (as `github.com/thesyncim/vibegraph/graph` in `v0.2.0`), `internal/graphwalk` (as stdlib-only `github.com/thesyncim/vibegraph/graphwalk` in `v0.3.0`), and `internal/graphprobe` (as `github.com/thesyncim/vibegraph/graphprobe` in `v0.4.0`).
 
 ## Guarantees
 
@@ -12,6 +12,7 @@ Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem
   - Root package: `layout.go` (zero-copy mmap section slicing and alignment-checked casting) and `mmap_windows.go` (`MapViewOfFile` slice construction).
   - `graph` subpackage: `graph/targets_arm64.go` (ARM64 `simd/archsimd` `CSREdge.Target` gather) and `graph/workspace.go` (aligned typed slice views over mapped `FileWorkspace` / `PageRankWorkspace` scratch buffers).
   - `graphwalk` subpackage: zero `unsafe`, zero external dependencies (Go standard library only, optional `simd/archsimd` under `GOEXPERIMENT=simd`).
+  - `graphprobe` subpackage: zero `unsafe`, zero external dependencies (Go standard library and `github.com/thesyncim/vibegraph/graphwalk` only).
 - **0 B/op, 0 allocs/op hot paths**: reusable scratch types (`PushPPRScratch`, `PPRScratch`, `ShortestPathScratch`, `TraverseScratch`, `IntersectScratch`, `ComponentScratch`, `WalkScratch`, `SignedScratch`, `AnalysisScratch`, `DistributedScratch`, `ReadScratch`, and `graphwalk.Frontier`) execute with zero heap allocations after warmup.
 - **Deterministic fixed-point Q30 math**: `PushPPRInto` preserves exact mass conservation (`MassP + MassR + Lost == PPRScale`) identically across `GOEXPERIMENT=simd`, scalar, and `386` targets.
 - **Copy-on-write delta overlays**: atomic `Pin`/`Unpin`/`Close` lifetimes with chunked 4096-bit COW `Tombstones` and full SHA-256 base-image verification.
@@ -20,7 +21,7 @@ Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem
 ## Install
 
 ```bash
-go get github.com/thesyncim/vibegraph@v0.3.0
+go get github.com/thesyncim/vibegraph@v0.4.0
 ```
 
 ## Quickstart
@@ -134,6 +135,16 @@ Measured on **Apple M4 Max** (`darwin/arm64`), **Go 1.27.0**, `GOMAXPROCS=2 GOEX
 | `BenchmarkRouteSearchSparse/unit_64-2` | 1.61 µs | 0 B/op | 0 allocs/op |
 | `BenchmarkRouteSearchSparse/weighted_64-2` | 1.75 µs | 0 B/op | 0 allocs/op |
 
+### `graphprobe` Subpackage (`github.com/thesyncim/vibegraph/graphprobe`)
+
+Measured on **Apple M4 Max** (`darwin/arm64`), **Go 1.27.0**, `GOMAXPROCS=2`, `-benchmem -benchtime=200ms`:
+
+| Benchmark | Time / op | Alloc bytes | Allocs |
+| --- | ---: | ---: | ---: |
+| `BenchmarkAdjacencyFence-2` | 12.17 ns | 0 B/op | 0 allocs/op |
+| `BenchmarkPageFinish-2` | 35.07 ns | 0 B/op | 0 allocs/op |
+| `BenchmarkDecodePage-2` | 62.22 ns | 0 B/op | 0 allocs/op |
+
 ## Documentation
 
 - [Documentation Index](docs/README.md)
@@ -151,6 +162,7 @@ go test -tags memguard -count=1 -run TestOffHeapWorkBuffer .
 go test -run=^$ -fuzz=FuzzOpenBytes -fuzztime=2s .
 go test -run=^$ -fuzz=FuzzGraphWalkSIMD -fuzztime=2s ./graphwalk
 GOEXPERIMENT=simd go test -run=^$ -fuzz=FuzzGraphWalkSIMD -fuzztime=2s ./graphwalk
+go test -run=^$ -fuzz=FuzzDecodePage -fuzztime=2s ./graphprobe
 ```
 
 ## License

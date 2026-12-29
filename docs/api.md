@@ -135,3 +135,20 @@ Added in `v0.3.0` (package name `graphwalk`). Pure Go, zero external dependencie
   - `Frontier` (`Queue []uint32`, `Limit int64`, `Charge func(int64) error`):
     - `Bytes() int64`, `Trim()`, `Reset()`, `Enqueue(id uint32) error`
     - `Finish()`, `Relax(id uint32, weight uint64) error`, `RelaxEdge(id uint32, weight uint64, edge int64) error`, `RelaxPage(data []byte, weighted bool) (bool, error)`, `RouteEdge(i int) int64`, `Search(ctx context.Context, s Source, q Route) ([]uint32, int64, bool, error)`
+
+---
+
+## Subpackage `github.com/thesyncim/vibegraph/graphprobe`
+
+Added in `v0.4.0` (package name `graphprobe`). Storage-independent, zero-CGO, zero-`unsafe` request descriptor, trailer-framed continuation page codec, and adjacency-index incarnation fence built solely on the Go standard library and `github.com/thesyncim/vibegraph/graphwalk`.
+
+- **Constants**: `MaxKeyBytes` (`256`)
+- **Sentinel errors**: `ErrPage` (aliases `graphwalk.ErrPage`)
+- **Functions**:
+  - `DecodePage(data []byte) (Page, error)` — decodes a trailer-framed page into 3-index capped slices aliasing `data`, rejecting malformed framing, oversized resume keys, and invalid skip counts with `ErrPage`.
+  - `AdjacencyFence(indexID, incarnation uint64) uint64` — mixes `(indexID, incarnation)` into a deterministic, never-zero fence value identifying one incarnation of a source-partitioned adjacency index.
+- **Types**:
+  - `Probe` (embeds `graphwalk.Projection`; fields `SchemaHash uint64`, `Relation, Source, Target uint16`, `IDs, Start []byte`):
+    - `Present() bool`, `Valid() bool`
+  - `Page` (`IDs, Next []byte`, `Skip uint16`):
+    - `Finish() []byte`

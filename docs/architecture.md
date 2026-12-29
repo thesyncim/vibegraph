@@ -84,6 +84,10 @@ All analytics accept reusable scratch structs and destination slices, run identi
 - `graph/targets_arm64.go` uses `unsafe.Pointer` solely to load 16-byte `vgraph.CSREdge` values and store gathered `NodeID` targets through `simd/archsimd` (`GOEXPERIMENT=simd` on `arm64`).
 - `graph/workspace.go` uses `unsafe.Slice` solely to project aligned pointer-free typed slices (`NodeID`, `uint32`, `uint64`, `float64`) onto mapped scratch buffers returned by `vgraph.MapGraphWork`, plus `unsafe.Sizeof(vgraph.CSREdge{})`.
 
+## `graphprobe` Subpackage
+
+`github.com/thesyncim/vibegraph/graphprobe` extracts the storage-independent live-graph probe framing (`Probe`, `Page`, `DecodePage`, `AdjacencyFence`) from `vibedb/internal/graphprobe`. It uses only the Go standard library and `github.com/thesyncim/vibegraph/graphwalk`, with zero CGO and zero `unsafe`. Decoded `Page.IDs` and `Page.Next` slices are 3-index capped views over the caller's buffer (`cap == len`), and `Finish` encodes the 4-byte little-endian `(Skip << 16) | len(Next)` trailer in place when backing capacity permits.
+
 ## Concurrency Contract
 
 - `Reader` and `DeltaOverlay` use lock-free atomic `pinState` reference counting (`Pin`, `Unpin`, `Close`). `Close` sets `readerClosingFlag` immediately so new `Pin` calls fail closed; OS mappings and `onClose` callbacks are released only when the last active pin exits.
