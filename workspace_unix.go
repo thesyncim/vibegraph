@@ -43,7 +43,7 @@ func MapGraphWork(dir string, size int) ([]byte, func() error, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	recordMapAlloc(uint64(cap(b)))
+	RecordMapAlloc(uint64(cap(b)))
 	var unmapped atomic.Bool
 	return b, func() error {
 		if !unmapped.CompareAndSwap(false, true) {
@@ -53,7 +53,7 @@ func MapGraphWork(dir string, size int) ([]byte, func() error, error) {
 			unmapped.Store(false)
 			return err
 		}
-		recordMapFree(uint64(cap(b)))
+		RecordMapFree(uint64(cap(b)))
 		return nil
 	}, nil
 }

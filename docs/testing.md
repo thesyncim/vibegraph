@@ -32,11 +32,20 @@ GOEXPERIMENT=simd go test -run=^$ \
 
 Additional larger-scale benchmarks live in `pr5_bench_test.go` (`BenchmarkPushPPR_2M_5M`, `BenchmarkPushPPR_TypeWeights_2M_5M`, `BenchmarkTypedWalk_2M_5M`, `BenchmarkSignedComponents_2M_5M`) and `traverse_test.go` (`BenchmarkSubtreeUnionIntersect_Hub5000_100k_500k`).
 
+Reproduce the `README.md` `graph` subpackage benchmark table with:
+
+```bash
+GOMAXPROCS=2 GOEXPERIMENT=simd go test -run=^$ \
+  -bench='^(BenchmarkTypedTraversal|BenchmarkShardExpand|BenchmarkDistanceColdNearby|BenchmarkDistanceWarmChain|BenchmarkDistributedTraversal|BenchmarkTopPageRank)$' \
+  -benchmem -benchtime=500ms ./graph
+```
+
 ## Notable Test Coverage
 
 - `mmap_guard_unix_test.go` & `payload_guard_unix_test.go` — bracket `PROT_READ` v1 and v2 payload mappings with `PROT_NONE` guard pages to prove zero out-of-bounds reads, strict 3-index `cap == len` slices, and zero pin leaks on simulated faults.
 - `alloc_norace_test.go` — verifies `0 allocs/op` contracts across hot traversal, PPR, Push-PPR, typed walk, and signed-graph primitives (runs without `-race`).
 - `validate_cursor_test.go` — verifies deep tree validation (`0 allocs/op`) and mapped incoming mirror cursors via `MapGraphWork` including missing `TMPDIR` fail-closed handling.
 - `mem_test.go` — verifies lock-free `CurrentMappedMemStats()` tracking across `OpenFile`/`Close` and `vibemem` off-heap buffer acquire/read/write/release/close lifecycle.
-- `example_test.go` — runnable `Example` and `ExampleDeltaOverlay` doc tests.
+- `example_test.go` & `graph/example_test.go` — runnable `Example` and `ExampleDeltaOverlay` doc tests.
 - `format_test.go` — `VGRAPH01` v1/v2 round-trip, corruption/checksum rejection, and `FuzzOpenBytes`.
+- `graph/scan_test.go`, `graph/distributed_test.go`, `graph/shard_file_test.go` — `BFS1` LZ4 scan-frame round-trip and malformed-frame rejection, distributed traversal parity, and unlinked `FileTraversalShard` mapping lifecycle verified via `vgraph.CurrentMappedMemStats()`.

@@ -7,6 +7,7 @@
 | Package | Role |
 | --- | --- |
 | `github.com/thesyncim/vibegraph` | Sealed `VGRAPH01` v1/v2 builder & mmap reader, `DeltaBuilder`/`DeltaOverlay`, `Tombstones`, Push-PPR, PPR, PageRank, bidirectional BFS/Dijkstra, SCC/WCC, typed DFA walk, Davis signed-graph decomposition, `PageSource`, and `vibemem` off-heap work helpers. |
+| `github.com/thesyncim/vibegraph/graph` | High-level domain-agnostic graph layer (`Reader`, `View`, `Analyzer`, `Handle`, `MemoryBuilder`/`MemoryReader`, `VGraphBuilder`/`VGraphReader`, `DeltaBuilder`/`DeltaOverlay`, `DistanceReader`, `TraversalShard`, `FileTraversalShard`, `DistributedTraversal`, `TraversalClient`/`ServeTraversal`, `FileWorkspace`, `PageRankWorkspace`). Excludes SQL-coupled `sqlgraph/` and `cluster_bench_test.go`. |
 | `github.com/thesyncim/vibegraph/internal/idxutil` | Leaf-clean open-addressing `IDMap`/`FlatMap`/`TermMap` helpers and `Mix32`/`Mix64`/`SplitMix64` mixers (standard library `math/bits` only). |
 
 External dependencies:
@@ -14,6 +15,7 @@ External dependencies:
 - `github.com/thesyncim/vibekit/crc32c` (`v0.2.0`) — shared Castagnoli CRC-32C table.
 - `github.com/thesyncim/vibekit/flatmap` (`v0.2.0`) — pointer-free open-addressing maps and sets backing delta and scratch tables.
 - `github.com/thesyncim/vibemem` (`v0.1.2`) — off-heap allocator (`Allocator`, `Lease`) with RSS reclamation and `-tags memguard` guard-page protection.
+- `github.com/pierrec/lz4/v4` (`v4.1.28`) — pure-Go LZ4 block compression/decompression for `graph`'s `BFS1` scan frames (`compressedIDs` flag).
 - `github.com/cespare/xxhash/v2` (`v2.3.0`) — XXH64 section checksums.
 - `golang.org/x/sys` (`v0.47.0`) — `unix.Mmap`/`Munmap`/`Madvise` and `windows.CreateFileMapping`/`MapViewOfFile`.
 
@@ -71,8 +73,15 @@ All analytics accept reusable scratch structs and destination slices, run identi
 
 ## Memory Lifecycle & `vibemem`
 
-- **OS virtual-memory telemetry (`mem.go`)**: `mmap_unix.go`, `mmap_windows.go`, and `workspace_unix.go` record live/peak/cumulative mapped bytes through lock-free atomic counters exposed via `CurrentMappedMemStats() MappedMemStats`.
+- **OS virtual-memory telemetry (`mem.go`)**: `mmap_unix.go`, `mmap_windows.go`, `workspace_unix.go`, and `graph/shard_file_unix.go` record live/peak/cumulative mapped bytes through lock-free atomic counters via `RecordMapAlloc`/`RecordMapFree` and expose snapshots through `CurrentMappedMemStats() MappedMemStats`.
 - **Off-heap work buffers (`vibemem v0.1.2`)**: `NewOffHeapAllocator(opts ...vibemem.Option)` and `AcquireWorkBuffer(alloc *vibemem.Allocator, size int)` expose `vibemem.Allocator` and value-type `vibemem.Lease` for off-heap working buffers with RSS reclamation and optional `-tags memguard` guard-page protection.
+
+## `graph` Subpackage & `unsafe` Scope
+
+`github.com/thesyncim/vibegraph/graph` layers domain-agnostic graph interfaces, in-memory/sealed/delta adapters, range-sharded traversal (`TraversalShard`, `FileTraversalShard`), a lockstep `BFS1` stream protocol (`TraversalClient`, `ServeTraversal` with optional LZ4-compressed scan frames via `github.com/pierrec/lz4/v4`), and disk-backed analysis workspaces (`FileWorkspace`, `PageRankWorkspace`) directly over root `vibegraph`.
+
+- `graph/targets_arm64.go` uses `unsafe.Pointer` solely to load 16-byte `vgraph.CSREdge` values and store gathered `NodeID` targets through `simd/archsimd` (`GOEXPERIMENT=simd` on `arm64`).
+- `graph/workspace.go` uses `unsafe.Slice` solely to project aligned pointer-free typed slices (`NodeID`, `uint32`, `uint64`, `float64`) onto mapped scratch buffers returned by `vgraph.MapGraphWork`, plus `unsafe.Sizeof(vgraph.CSREdge{})`.
 
 ## Concurrency Contract
 

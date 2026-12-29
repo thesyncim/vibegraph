@@ -28,7 +28,9 @@ var (
 	mappedTotalFrees      atomic.Uint64
 )
 
-func recordMapAlloc(size uint64) {
+// RecordMapAlloc records size bytes of a newly created OS virtual memory mapping
+// in the telemetry returned by CurrentMappedMemStats.
+func RecordMapAlloc(size uint64) {
 	mappedTotalAllocs.Add(1)
 	mappedTotalAllocBytes.Add(size)
 	live := mappedLiveBytes.Add(size)
@@ -40,7 +42,10 @@ func recordMapAlloc(size uint64) {
 	}
 }
 
-func recordMapFree(size uint64) {
+// RecordMapFree records size bytes released by an unmapped OS virtual memory
+// mapping in the telemetry returned by CurrentMappedMemStats. Callers must
+// invoke it at most once per corresponding RecordMapAlloc call.
+func RecordMapFree(size uint64) {
 	mappedTotalFrees.Add(1)
 	mappedTotalFreeBytes.Add(size)
 	if size > 0 {

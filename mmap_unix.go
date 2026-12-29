@@ -34,7 +34,7 @@ func mmapFileReadOnly(f *os.File, size int64) ([]byte, func() error, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	recordMapAlloc(uint64(cap(data)))
+	RecordMapAlloc(uint64(cap(data)))
 	// Enforce 3-index cap == len so appending can never write to PROT_READ memory.
 	ro := data[:n:n]
 	var unmapped atomic.Bool
@@ -46,7 +46,7 @@ func mmapFileReadOnly(f *os.File, size int64) ([]byte, func() error, error) {
 			unmapped.Store(false)
 			return err
 		}
-		recordMapFree(uint64(cap(data)))
+		RecordMapFree(uint64(cap(data)))
 		return nil
 	}
 	return ro, unmap, nil

@@ -2,14 +2,16 @@
 
 Pure-Go, zero-CGO bidirectional sealed memory-mapped graph engine (`VGRAPH01`) with copy-on-write delta overlays, deterministic fixed-point Q30 Personalized PageRank, typed DFA walks, Davis signed-graph clusterability, and zero-allocation traversals.
 
-Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem](https://github.com/thesyncim/vibemem) (`v0.1.2`), extracted from VibeDB's `internal/vgraph`.
+Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem](https://github.com/thesyncim/vibemem) (`v0.1.2`), extracted from VibeDB's `internal/vgraph` and (as of `v0.2.0`) `graph/` (as subpackage `github.com/thesyncim/vibegraph/graph`).
 
 ## Guarantees
 
 - **Zero CGO** (`CGO_ENABLED=0` across all platforms).
-- **No dependency on `vibedb`**: minimal module graph (`xxhash/v2`, `vibekit`, `vibemem`, `golang.org/x/sys`).
-- **Narrow `unsafe` surface**: confined strictly to `layout.go` (zero-copy mmap section slicing and alignment-checked casting) and `mmap_windows.go` (`MapViewOfFile` slice construction).
-- **0 B/op, 0 allocs/op hot paths**: reusable scratch types (`PushPPRScratch`, `PPRScratch`, `ShortestPathScratch`, `TraverseScratch`, `IntersectScratch`, `ComponentScratch`, `WalkScratch`, `SignedScratch`) execute with zero heap allocations after warmup.
+- **No dependency on `vibedb`**: minimal pure-Go module graph (`xxhash/v2`, `pierrec/lz4/v4`, `vibekit`, `vibemem`, `golang.org/x/sys`).
+- **Narrow `unsafe` surface**:
+  - Root package: `layout.go` (zero-copy mmap section slicing and alignment-checked casting) and `mmap_windows.go` (`MapViewOfFile` slice construction).
+  - `graph` subpackage: `graph/targets_arm64.go` (ARM64 `simd/archsimd` `CSREdge.Target` gather) and `graph/workspace.go` (aligned typed slice views over mapped `FileWorkspace` / `PageRankWorkspace` scratch buffers).
+- **0 B/op, 0 allocs/op hot paths**: reusable scratch types (`PushPPRScratch`, `PPRScratch`, `ShortestPathScratch`, `TraverseScratch`, `IntersectScratch`, `ComponentScratch`, `WalkScratch`, `SignedScratch`, `AnalysisScratch`, `DistributedScratch`, `ReadScratch`) execute with zero heap allocations after warmup.
 - **Deterministic fixed-point Q30 math**: `PushPPRInto` preserves exact mass conservation (`MassP + MassR + Lost == PPRScale`) identically across `GOEXPERIMENT=simd`, scalar, and `386` targets.
 - **Copy-on-write delta overlays**: atomic `Pin`/`Unpin`/`Close` lifetimes with chunked 4096-bit COW `Tombstones` and full SHA-256 base-image verification.
 - **Go 1.27** required.
@@ -17,7 +19,7 @@ Built on [vibekit](https://github.com/thesyncim/vibekit) (`v0.2.0`) and [vibemem
 ## Install
 
 ```bash
-go get github.com/thesyncim/vibegraph@v0.1.0
+go get github.com/thesyncim/vibegraph@v0.2.0
 ```
 
 ## Quickstart
@@ -95,6 +97,25 @@ Measured on **Apple M4 Max** (`darwin/arm64`), **Go 1.27.0**, `GOEXPERIMENT=simd
 | `BenchmarkStronglyConnectedComponents_100k_500k/all-16` | 4.18 ms | — | 0 B/op | 0 allocs/op |
 
 On the 100k-node / 500k-edge graph, bidirectional search is **261.7x faster** than the unidirectional BFS oracle and **130.0x faster** than the unidirectional Dijkstra oracle, with `0 B/op` and `0 allocs/op`.
+
+### `graph` Subpackage (`github.com/thesyncim/vibegraph/graph`)
+
+Measured on **Apple M4 Max** (`darwin/arm64`), **Go 1.27.0**, `GOMAXPROCS=2 GOEXPERIMENT=simd`, `-benchmem -benchtime=500ms`:
+
+| Benchmark | Time / op | Work / op | Alloc bytes | Allocs |
+| --- | ---: | ---: | ---: | ---: |
+| `BenchmarkShardExpand/7-2` | 22.58 ns | — | 0 B/op | 0 allocs/op |
+| `BenchmarkShardExpand/32-2` | 26.01 ns | — | 0 B/op | 0 allocs/op |
+| `BenchmarkShardExpand/64-2` | 33.88 ns | — | 0 B/op | 0 allocs/op |
+| `BenchmarkShardExpand/256-2` | 72.32 ns | — | 0 B/op | 0 allocs/op |
+| `BenchmarkShardExpand/1024-2` | 244.0 ns | — | 0 B/op | 0 allocs/op |
+| `BenchmarkTypedTraversal/near-2` | 240.2 ns | 155.0 nodes/op | 0 B/op | 0 allocs/op |
+| `BenchmarkDistanceColdNearby-2` | 776.8 ns | — | 4,816 B/op | 3 allocs/op |
+| `BenchmarkTopPageRank-2` | 640.68 µs | — | 0 B/op | 0 allocs/op |
+| `BenchmarkDistanceWarmChain-2` | 644.51 µs | — | 0 B/op | 0 allocs/op |
+| `BenchmarkTypedTraversal/wide-2` | 1.03 ms | 32,104 nodes/op | 0 B/op | 0 allocs/op |
+| `BenchmarkDistributedTraversal/direct-2` | 3.43 ms | 32,104 nodes/op | 0 B/op | 0 allocs/op |
+| `BenchmarkDistributedTraversal/stream-2` | 4.80 ms | 32,104 nodes/op | 23 B/op | 0 allocs/op |
 
 ## Documentation
 

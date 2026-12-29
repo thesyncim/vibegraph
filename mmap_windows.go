@@ -41,7 +41,7 @@ func mmapFileReadOnly(f *os.File, size int64) ([]byte, func() error, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	recordMapAlloc(uint64(n))
+	RecordMapAlloc(uint64(n))
 	// addr is a read-only OS virtual memory mapping outside the Go heap.
 	ptr := *(*unsafe.Pointer)(unsafe.Pointer(&addr))
 	ro := unsafe.Slice((*byte)(ptr), n)[:n:n]
@@ -54,7 +54,7 @@ func mmapFileReadOnly(f *os.File, size int64) ([]byte, func() error, error) {
 			unmapped.Store(false)
 			return err
 		}
-		recordMapFree(uint64(n))
+		RecordMapFree(uint64(n))
 		return nil
 	}
 	return ro, unmap, nil

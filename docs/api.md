@@ -27,6 +27,7 @@ Complete exported surface of `github.com/thesyncim/vibegraph` (root package `vib
 - `TraversePinnedInto[T ~uint32](base *Reader, delta *DeltaOverlay, seeds []uint32, maxHops int, dir Direction, ...) []T`
 - `MapGraphWork(dir string, size int) ([]byte, func() error, error)` — provisions an unlinked temporary mmap workspace (`errors.ErrUnsupported` on non-Unix stubs).
 - `CurrentMappedMemStats() MappedMemStats` — lock-free snapshot of live/peak/cumulative mapped bytes.
+- `RecordMapAlloc(size uint64)` / `RecordMapFree(size uint64)` — lock-free virtual-memory mapping accounting hooks used by root `vibegraph` and `vibegraph/graph`.
 - `NewOffHeapAllocator(opts ...vibemem.Option) *vibemem.Allocator` — creates a `vibemem` off-heap allocator.
 - `AcquireWorkBuffer(alloc *vibemem.Allocator, size int) (vibemem.Lease, error)` — acquires an off-heap working buffer lease (`ErrClosed` if `alloc == nil`).
 
@@ -80,3 +81,38 @@ Complete exported surface of `github.com/thesyncim/vibegraph` (root package `vib
 - `ComponentScratch`: `Prepare`
 - `WalkScratch`: `Prepare`, `LastTruncated`, `LastVisits`, `ResetStats`, `PagedWalk`
 - `SignedScratch`: `Prepare`, `PrepareWithEdgeCap`, `Grow`, `Capacity`, `EdgeCapacity`, `PagedSigned`
+
+---
+
+## Subpackage `github.com/thesyncim/vibegraph/graph`
+
+Promoted in `v0.2.0` (package name `graph`). Excludes SQL-coupled `sqlgraph/` and `cluster_bench_test.go`.
+
+### Core Interfaces & Handles
+
+- `Reader`, `View`, `Analyzer` (`AnalyzerOf(v View) (Analyzer, bool)`), `EmptyReader`, `Handle` (`NewHandle(r Reader, onClose ...func() error) *Handle`)
+- `TraversalSource`, `NeighborSource`, `Expander`
+
+### Builders, Readers & Delta Overlays
+
+- `MemoryBuilder` (`NewMemoryBuilder`), `MemoryReader`
+- `VGraphBuilder` (`NewVGraphBuilder`), `VGraphReader` (`OpenVGraph`, `OpenVGraphBytes`)
+- `DeltaBuilder` (`NewDeltaBuilder`, `NewDeltaBuilderWithExpectedBase`, `DeriveDeltaBuilder`), `DeltaOverlay`
+- `DistanceReader` (`NewDistanceReader`)
+- `HashKey(seed uint64, key []byte) uint64`
+
+### Sharding, Streaming & Workspaces
+
+- `TraversalRange`, `TraversalRoute`, `Expansion`, `ExpansionPage`, `ReadOperation` (`ReadBulkEdges`)
+- `TraversalShard` (`NewTraversalShard`, `NewReaderTraversalShard`, `NewViewTraversalShard`)
+- `FileTraversalShard` (`NewFileTraversalShard`, `NewFileShardFromNeighbors`) — unlinked disk-backed immutable shard mapped via `vgraph.RecordMapAlloc`/`RecordMapFree`
+- `DistributedTraversal` (`NewDistributedTraversal`)
+- `TraversalClient` (`NewTraversalClient`) and `(*TraversalShard).ServeTraversal` / `(*FileTraversalShard).ServeTraversal` (`BFS1` lockstep stream protocol with optional LZ4 block-compressed scan frames)
+- `FileWorkspace` (`NewFileWorkspace`), `PageRankWorkspace` (`NewPageRankWorkspace`)
+
+### Configuration, Results & Scratch Types
+
+- Sentinels: `ErrInvalidNodeID`, `ErrInvalidDFA`, `ErrInvalidPayloadWidth`, `ErrTraversalRange`, `ErrExpansion`, `ErrAnalysisCapacity`, `ErrMissingView`, `ErrPageRankConfig`
+- Types & helpers: `NodeID` (`InvalidNodeID`), `SpanID` (`InvalidSpanID`), `Day` (`UnknownDay`), `NodeKind`, `NodeMeta`, `TreeLink`, `DocSpanRange`, `DocSpanSource`, `Edge`, `EdgeType`, `EdgeTypeMask` (`AllEdgeTypesMask`, `EdgeTypeMaskOf`), `EdgeFilter`, `Span`, `SpanFilter`, `HyperTuple`, `HyperFilter`, `Direction` (`DirOut`, `DirIn`, `DirBoth`)
+- Analytics types: `PPRConfig`, `PushPPRConfig`, `PPRScore`, `PPRStats`, `HubVectorEntry`, `HubVectorInput`, `HubLookupFunc`, `HubVectorTable` (`NewHubVectorTable`), `PageRankConfig`, `PageRankScore` (`TopPageRankInto`), `PageRankStats`, `WalkDFA`, `WalkTransition`, `WalkLimits`, `WalkHit`, `SignedNode`, `SignedComponent`, `SignedNegativeEdge`, `SignedResult`
+- Scratch types: `AnalysisScratch`, `DistributedScratch`, `ReadScratch`, `PushPPRScratch`, `PPRScratch`, `TraverseScratch`, `ShortestPathScratch`, `IntersectScratch`, `ComponentScratch`, `WalkScratch`, `SignedScratch`
