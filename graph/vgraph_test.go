@@ -393,3 +393,112 @@ func TestDeltaOverlayEdgesAndColdRecordAfterBaseClose(t *testing.T) {
 		t.Fatalf("post-close cold bytes corrupted: %q / %q", coldOwned, coldCopied)
 	}
 }
+
+func TestDeltaOverlayDocSpansIntoAmendedAndAdded(t *testing.T) {
+	const seed uint64 = 0xfeedface12345678
+	for _, tc := range []struct {
+		name    string
+		table   []uint32
+		wantSrc DocSpanSource
+		want0   []uint32
+		wantAdd []uint32
+	}{
+		{
+			name:    "base_table",
+			table:   []uint32{100, 101, 102},
+			wantSrc: DocSpanSourceBaseTable,
+			want0:   []uint32{101, 102, 500},
+			wantAdd: []uint32{100, 101, 600, 601},
+		},
+		{
+			name:    "implicit",
+			wantSrc: DocSpanSourceImplicit,
+			want0:   []uint32{1, 2, 500},
+			wantAdd: []uint32{0, 1, 600, 601},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			vb := NewVGraphBuilder(1)
+			if err := vb.SetHashSeed(seed); err != nil {
+				t.Fatal(err)
+			}
+			n0Meta := NodeMeta{
+				KeyHash: HashKey(seed, []byte("base-0")),
+				Kind:    1,
+				Tree:    TreeLink{Parent: InvalidNodeID, SubtreeEnd: 0, DocSpanStart: 0, DocSpanCount: 1},
+			}
+			n0, err := vb.AddNode(n0Meta)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.table != nil {
+				if err := vb.SetDocSpans(tc.table); err != nil {
+					t.Fatal(err)
+				}
+			}
+			raw, err := vb.SealBytes()
+			if err != nil {
+				t.Fatal(err)
+			}
+			vr, err := OpenVGraphBytes(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer vr.Close()
+
+			db, err := NewDeltaBuilder(vr, 2)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Amend base node's primary TreeLink doc span and append an overlay span.
+			amended := n0Meta
+			amended.Tree.DocSpanStart = 1
+			amended.Tree.DocSpanCount = 2
+			if err := db.AmendNode(n0, amended); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.AppendDocOrds(n0, []uint32{500}); err != nil {
+				t.Fatal(err)
+			}
+			// Add a new overlay node with a primary TreeLink doc span and an overlay span.
+			added, err := db.AddNode(NodeMeta{
+				KeyHash: HashKey(seed, []byte("added-1")),
+				Kind:    2,
+				Tree:    TreeLink{Parent: InvalidNodeID, SubtreeEnd: 1, DocSpanStart: 0, DocSpanCount: 2},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := db.AppendDocOrds(added, []uint32{600, 601}); err != nil {
+				t.Fatal(err)
+			}
+			ov, err := db.Build()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer ov.Close()
+
+			wantSpans0 := []DocSpanRange{
+				{Start: 1, Count: 2, Source: tc.wantSrc},
+				{Start: 0, Count: 1, Source: DocSpanSourceOverlayTable},
+			}
+			if got := ov.DocSpansInto(n0, nil); !slices.Equal(got, wantSpans0) {
+				t.Fatalf("DocSpansInto(amended=%d) = %+v, want %+v", n0, got, wantSpans0)
+			}
+			if got := ov.DocOrdsInto(n0, nil); !slices.Equal(got, tc.want0) {
+				t.Fatalf("DocOrdsInto(amended=%d) = %v, want %v", n0, got, tc.want0)
+			}
+
+			wantSpansAdd := []DocSpanRange{
+				{Start: 0, Count: 2, Source: tc.wantSrc},
+				{Start: 1, Count: 2, Source: DocSpanSourceOverlayTable},
+			}
+			if got := ov.DocSpansInto(added, nil); !slices.Equal(got, wantSpansAdd) {
+				t.Fatalf("DocSpansInto(added=%d) = %+v, want %+v", added, got, wantSpansAdd)
+			}
+			if got := ov.DocOrdsInto(added, nil); !slices.Equal(got, tc.wantAdd) {
+				t.Fatalf("DocOrdsInto(added=%d) = %v, want %v", added, got, tc.wantAdd)
+			}
+		})
+	}
+}

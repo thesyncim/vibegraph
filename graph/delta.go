@@ -353,7 +353,17 @@ func (d *DeltaOverlay) DocSpansInto(id NodeID, dst []DocSpanRange) []DocSpanRang
 	}
 	defer d.inner.Unpin()
 	uid := uint32(id)
-	dst = appendBaseDocSpans(dst, d.inner.Base(), uid)
+	if tr, ok := d.inner.NodeTreeLinkUnpinned(uid); ok && tr.DocSpanCount > 0 {
+		src := DocSpanSourceImplicit
+		if d.inner.Base().HasDocSpanTable() {
+			src = DocSpanSourceBaseTable
+		}
+		dst = append(dst, DocSpanRange{
+			Start:  tr.DocSpanStart,
+			Count:  tr.DocSpanCount,
+			Source: src,
+		})
+	}
 	if d.inner.NodeHasDelta(uid) {
 		for _, sp := range d.inner.ExtraDocSpans(uid) {
 			dst = append(dst, DocSpanRange{
